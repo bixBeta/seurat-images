@@ -95,4 +95,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends libtbb-dev \
     && R -q -e "install.packages('qs2', type='source', configure.args='--with-TBB', repos='https://packagemanager.posit.co/cran/2024-11-01')" \
     && R -q -e "f <- tempfile(fileext='.qs'); qs2::qs_save(1:10, f, nthreads = 2L); stopifnot(identical(qs2::qs_read(f, nthreads = 2L), 1:10)); cat('qs2 TBB multithreading OK\n')"
 
+# Layer 4: RStudio fast reconnect.
+# Session suspend serializes the whole (multi-GB) environment to disk on
+# disconnect and deserializes it on reconnect -- the slow part. Disable idle
+# suspend so the R process stays live and reconnect just re-attaches, and turn
+# off .RData workspace save/restore so there's nothing to cache.
+RUN mkdir -p /etc/rstudio /home/rstudio/.config/rstudio \
+    && printf 'session-save-action-default=no\nsession-timeout-minutes=0\n' > /etc/rstudio/rsession.conf \
+    && printf '{\n  "save_workspace": "never",\n  "load_workspace": false,\n  "always_save_history": false\n}\n' > /home/rstudio/.config/rstudio/rstudio-prefs.json \
+    && chown -R rstudio:rstudio /home/rstudio/.config
+
 EXPOSE 8787
